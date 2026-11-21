@@ -32,6 +32,7 @@ import {
 } from "lucide-react";
 import { labelForField } from "./searchConfig";
 import { buildSuggestionPayload } from "@/lib/tradeSuggestions";
+import { fetchTradeApi } from "@/lib/tradeApiClient";
 import AdvancedSearchFields, { createAdvancedRow } from "./AdvancedSearchFields";
 import VisualReport from "@/components/visual-report/VisualReport";
 import ReportBy, { reportByOptions } from "@/components/report-by/ReportBy";
@@ -336,13 +337,9 @@ export default function SearchConsole({
       });
 
       try {
-        const response = await fetch(
+        const response = await fetchTradeApi(
           `/api/trades/suggestions?query=${encodeURIComponent(trimmedQuery)}&type=${encodeURIComponent(searchType)}`,
-          {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify(payload),
-          },
+          payload,
         );
         const data = await response.json();
         if (requestId !== suggestionRequestId.current) return;
@@ -883,11 +880,10 @@ export default function SearchConsole({
     }));
 
     try {
-      const response = await fetch(`/api/trades/aggregations/${type}`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(buildAggregationPayload(nextOffset, aggregationData[type].limit)),
-      });
+      const response = await fetchTradeApi(
+        `/api/trades/aggregations/${type}`,
+        buildAggregationPayload(nextOffset, aggregationData[type].limit),
+      );
       const data = await response.json();
       if (!response.ok) throw new Error(data?.message || `Unable to load ${type}.`);
 
@@ -935,7 +931,7 @@ export default function SearchConsole({
       return;
     }
     try {
-      const response = await fetch("/api/trades/filters", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ global: true, date_range: { from: dateRange.start, to: dateRange.end }, facets: ["Table_Name"], filters: { [field]: name, [`${field}_mode`]: "exact" }, include_counts: true }) });
+      const response = await fetchTradeApi("/api/trades/filters", { global: true, date_range: { from: dateRange.start, to: dateRange.end }, facets: ["Table_Name"], filters: { [field]: name, [`${field}_mode`]: "exact" }, include_counts: true });
       const data = await response.json();
       if (!response.ok) throw new Error(data?.message || "Unable to identify the company country.");
       const countries = [...new Set(facetValues(data).map(tableCountry).filter(Boolean))];
@@ -952,13 +948,7 @@ export default function SearchConsole({
   }
 
   async function fetchSummary(payload) {
-    const response = await fetch("/api/trades/summary", {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-      },
-      body: JSON.stringify(payload),
-    });
+    const response = await fetchTradeApi("/api/trades/summary", payload);
 
     const data = await response.json();
 
@@ -1021,13 +1011,7 @@ export default function SearchConsole({
     setFilterErrors((current) => ({ ...current, [column]: "" }));
 
     try {
-      const response = await fetch("/api/trades/filters", {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-        },
-        body: JSON.stringify(payload),
-      });
+      const response = await fetchTradeApi("/api/trades/filters", payload);
       const data = await response.json();
 
       if (!response.ok) {
@@ -1158,13 +1142,7 @@ export default function SearchConsole({
     const summaryPromise = startSummaryRequest(payload);
 
     try {
-      const response = await fetch("/api/trades/search", {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-        },
-        body: JSON.stringify(payload),
-      });
+      const response = await fetchTradeApi("/api/trades/search", payload);
       if (requestId === searchRequestId.current) setIsLoading(false);
 
       const data = await response.json();

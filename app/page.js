@@ -13,6 +13,7 @@ import {
 import AdvancedSearchFields, { createAdvancedRow } from "./search/AdvancedSearchFields";
 import { COUNTRIES } from "./search/countries";
 import { buildSuggestionPayload } from "@/lib/tradeSuggestions";
+import { fetchTradeApi } from "@/lib/tradeApiClient";
 
 export default function Dashboard() {
   const router = useRouter();
@@ -124,13 +125,9 @@ export default function Dashboard() {
       });
 
       try {
-        const response = await fetch(
+        const response = await fetchTradeApi(
           `/api/trades/suggestions?query=${encodeURIComponent(trimmedQuery)}&type=${encodeURIComponent(searchType)}`,
-          {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify(payload),
-          },
+          payload,
         );
         const data = await response.json();
         if (requestId !== suggestionRequestId.current) return;
