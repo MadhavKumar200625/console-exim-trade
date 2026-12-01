@@ -52,7 +52,7 @@ function ChartCard({ title, data }) {
         {/* LEGEND */}
         <div className="mt-4 space-y-2 max-h-[160px] overflow-auto">
           {data.map((item, i) => {
-            const percent = ((item.value / total) * 100).toFixed(1);
+            const percent = ((item.value / total) * 100).toFixed(2);
 
             return (
               <div

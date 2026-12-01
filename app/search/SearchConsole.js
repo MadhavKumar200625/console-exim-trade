@@ -165,6 +165,7 @@ function googleCompanyUrl(name) {
 }
 
 function AggregationTable({ title, rows, loading, error, onRetry, offset, limit, total, onPrevious, onNext, companyField, onCompanySelect }) {
+  const [openingCompany, setOpeningCompany] = useState("");
   const columns = Array.from(
     new Set(rows.flatMap((row) => (row && typeof row === "object" ? Object.keys(row) : []))),
   );
@@ -197,7 +198,11 @@ function AggregationTable({ title, rows, loading, error, onRetry, offset, limit,
         <div className="w-full overflow-auto">
           <table className="min-w-full border-separate border-spacing-0 text-sm">
             <thead className="bg-white/90"><tr><th className="sticky left-0 z-10 border-b border-r border-blue-100 bg-blue-50 px-4 py-4 text-left text-[10px] font-bold uppercase tracking-[0.18em] text-blue-500">#</th>{columns.map((column) => <th key={column} className="whitespace-nowrap border-b border-r border-blue-100 px-4 py-4 text-left text-[11px] font-bold uppercase tracking-[0.08em] text-[#003466]">{column.replaceAll("_", " ")}</th>)}</tr></thead>
-            <tbody>{rows.map((row, index) => <tr key={index} className="group hover:bg-blue-50/60"><td className="sticky left-0 z-10 border-b border-r border-blue-50 bg-white px-4 py-3 font-mono text-xs font-bold text-blue-600 group-hover:bg-blue-50">{String(offset + index + 1).padStart(2, "0")}</td>{columns.map((column) => <td key={column} className="max-w-[280px] truncate border-b border-blue-50 px-4 py-3 text-slate-700" title={displayValue(row[column])}>{column.toLowerCase() === companyField.toLowerCase() && row[column] ? <button onClick={() => onCompanySelect(row[column], row)} className="inline-flex max-w-full items-center gap-1 truncate text-left font-bold text-blue-700 underline decoration-blue-300 underline-offset-2 hover:text-cyan-600 hover:decoration-cyan-500">{displayValue(row[column])}<ArrowUpRight size={13} aria-hidden="true" /></button> : displayValue(row[column])}</td>)}</tr>)}</tbody>
+            <tbody>{rows.map((row, index) => {
+              const companyName = row[companyField];
+              const isOpening = openingCompany === companyName;
+              return <tr key={index} className="group hover:bg-blue-50/60"><td className="sticky left-0 z-10 border-b border-r border-blue-50 bg-white px-4 py-3 font-mono text-xs font-bold text-blue-600 group-hover:bg-blue-50">{String(offset + index + 1).padStart(2, "0")}</td>{columns.map((column) => <td key={column} className="max-w-[280px] truncate border-b border-blue-50 px-4 py-3 text-slate-700" title={displayValue(row[column])}>{column.toLowerCase() === companyField.toLowerCase() && companyName ? <button onClick={() => { setOpeningCompany(companyName); Promise.resolve(onCompanySelect(companyName, row)).finally(() => setOpeningCompany("")); }} disabled={Boolean(openingCompany)} aria-busy={isOpening} className="inline-flex max-w-full items-center gap-1 truncate text-left font-bold text-blue-700 underline decoration-blue-300 underline-offset-2 hover:text-cyan-600 hover:decoration-cyan-500 disabled:cursor-wait disabled:opacity-70">{isOpening ? <><RefreshCw size={13} className="shrink-0 animate-spin" aria-hidden="true" /><span>Opening {displayValue(companyName)}</span></> : <>{displayValue(companyName)}<ArrowUpRight size={13} aria-hidden="true" /></>}</button> : displayValue(row[column])}</td>)}</tr>;
+            })}</tbody>
           </table>
         </div>
       )}
@@ -1492,28 +1497,9 @@ export default function SearchConsole({
             </div>
           </div>
 
-          <div className={`mt-5 grid gap-3 xl:items-center ${isGlobalSearch ? "xl:grid-cols-[max-content_max-content_minmax(0,1fr)]" : "xl:grid-cols-[auto_auto_auto_minmax(360px,1fr)]"}`}>
-            {!isGlobalSearch && <div className="flex rounded-2xl bg-[#031c35] p-1 shadow-lg shadow-blue-950/10">
-              {[
-                { id: "import", label: "Imports" },
-                { id: "export", label: "Exports" },
-              ].map((item) => (
-                <button
-                  key={item.id}
-                  onClick={() => setTradeType(item.id)}
-                  disabled={isLoading}
-                  className={`cursor-pointer rounded-xl px-5 py-3 text-sm font-bold transition ${
-                    tradeType === item.id
-                      ? "bg-white text-[#031c35] shadow-sm"
-                      : "text-blue-100 hover:bg-white/10"
-                  }`}
-                >
-                  {item.label}
-                </button>
-              ))}
-            </div>}
-
-            <div ref={dropdownRef} className="relative">
+          <div className={`mt-5 grid gap-3 sm:grid-cols-[minmax(0,1fr)_auto] xl:items-center ${isGlobalSearch ? "xl:grid-cols-[max-content_max-content_minmax(0,1fr)]" : "xl:grid-cols-[auto_auto_minmax(360px,1fr)]"}`}>
+            <div className="flex min-w-0 gap-2">
+            <div ref={dropdownRef} className="relative min-w-0 flex-1">
               <button
                 onClick={(e) => {
                   e.stopPropagation();
@@ -1521,13 +1507,12 @@ export default function SearchConsole({
                   setCountrySearch("");
                 }}
                 disabled={isLoading}
-                className="flex h-14 cursor-pointer items-center gap-3 rounded-2xl border border-blue-100 bg-white px-4 text-sm shadow-sm transition hover:bg-blue-50 disabled:cursor-wait disabled:opacity-60"
+                className="flex h-14 w-full cursor-pointer items-center justify-between gap-3 rounded-2xl border border-blue-100 bg-white px-4 text-sm shadow-sm transition hover:bg-blue-50 disabled:cursor-wait disabled:opacity-60"
               >
-                <span className="h-2.5 w-2.5 rounded-full bg-blue-500"></span>
-                <span className="font-bold text-[#003466]">{country || "Global"}</span>
+                <span className="flex min-w-0 items-center gap-3"><span className="h-2.5 w-2.5 shrink-0 rounded-full bg-blue-500"></span><span className="truncate font-bold text-[#003466]">{country || "Global"}</span></span>
                 <ChevronDown
                   size={16}
-                  className={`transition ${showCountry ? "rotate-180 text-black" : "text-gray-400"}`}
+                  className={`shrink-0 transition ${showCountry ? "rotate-180 text-black" : "text-gray-400"}`}
                 />
               </button>
 
@@ -1556,6 +1541,27 @@ export default function SearchConsole({
                   </div>
                 </div>
               )}
+            </div>
+
+            {!isGlobalSearch && <div className="flex shrink-0 rounded-2xl bg-[#031c35] p-1 shadow-lg shadow-blue-950/10">
+              {[
+                { id: "import", label: "Imports" },
+                { id: "export", label: "Exports" },
+              ].map((item) => (
+                <button
+                  key={item.id}
+                  onClick={() => setTradeType(item.id)}
+                  disabled={isLoading}
+                  className={`cursor-pointer rounded-xl px-5 py-3 text-sm font-bold transition ${
+                    tradeType === item.id
+                      ? "bg-white text-[#031c35] shadow-sm"
+                      : "text-blue-100 hover:bg-white/10"
+                  }`}
+                >
+                  {item.label}
+                </button>
+              ))}
+            </div>}
             </div>
 
               <div ref={calendarRef} className="relative">
@@ -1607,7 +1613,7 @@ export default function SearchConsole({
                 )}
               </div>
 
-            <div ref={searchBoxRef} className={`relative xl:justify-self-end xl:w-full ${isGlobalSearch ? "xl:max-w-none" : "xl:max-w-3xl"}`}>
+            <div ref={searchBoxRef} className={`relative sm:col-span-2 xl:col-span-1 xl:justify-self-end xl:w-full ${isGlobalSearch ? "xl:max-w-none" : "xl:max-w-3xl"}`}>
               <div className="flex min-h-[64px] items-center gap-3 rounded-[24px] border border-blue-100 bg-white px-4 shadow-[inset_0_0_0_1px_rgba(255,255,255,0.7),0_18px_45px_rgba(0,52,102,0.10)]">
                 <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br from-blue-600 to-blue-400 text-white shadow-md">
                   <Search size={20} />

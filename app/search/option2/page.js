@@ -112,19 +112,19 @@ export default function SearchPage() {
       >
         <div className="bg-linear-to-r from-white/90 to-white/70 backdrop-blur-xl border border-blue-100 rounded-2xl sm:rounded-full p-6 sm:p-5 shadow-lg">
           <div className="flex flex-col sm:flex-wrap sm:flex-row sm:items-center sm:justify-between gap-4 sm:gap-3">
+            {/* Data Type Dropdown */}
+            <select className="w-full sm:w-44 md:w-48 px-5 py-3 rounded-full border border-gray-200 bg-white/80 text-sm sm:text-base focus:ring-2 focus:ring-blue-400 transition-all">
+              <option>Select Data</option>
+              <option>Export</option>
+              <option>Import</option>
+            </select>
+
             {/* Country Dropdown */}
             <select className="w-full sm:w-44 md:w-48 px-5 py-3 rounded-full border border-gray-200 bg-white/80 text-sm sm:text-base focus:ring-2 focus:ring-blue-400 transition-all">
               <option>Country</option>
               <option>India</option>
               <option>USA</option>
               <option>China</option>
-            </select>
-
-            {/* Data Type Dropdown */}
-            <select className="w-full sm:w-44 md:w-48 px-5 py-3 rounded-full border border-gray-200 bg-white/80 text-sm sm:text-base focus:ring-2 focus:ring-blue-400 transition-all">
-              <option>Select Data</option>
-              <option>Export</option>
-              <option>Import</option>
             </select>
 
             {/* Search Input */}
