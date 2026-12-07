@@ -33,7 +33,7 @@ export default function PremiumRadialChart({ data }) {
         </span>
 
         <span className="text-2xl font-bold text-[#003466] mt-1">
-          ${total.toLocaleString()}
+          ${total.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
         </span>
 
         <span className="text-[11px] text-gray-400 mt-1">
@@ -67,7 +67,7 @@ export default function PremiumRadialChart({ data }) {
               border: "none",
               boxShadow: "0 10px 25px rgba(0,0,0,0.08)",
             }}
-            formatter={(v) => `$${Number(v).toLocaleString()}`}
+            formatter={(v) => `$${Number(v).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`}
           />
         </RadialBarChart>
       </ResponsiveContainer>

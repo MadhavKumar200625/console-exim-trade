@@ -134,13 +134,13 @@ export default function SellingPartnersTable() {
                   />
                 </div>
                 <span className="text-xs text-gray-600 w-12">
-                  {row.volume.toLocaleString()}
+                  {row.volume.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
                 </span>
               </div>
 
               {/* VALUE */}
               <span className="font-semibold text-[#003466]">
-                ${row.value.toLocaleString()}
+                ${row.value.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
               </span>
 
               {/* ACTION */}

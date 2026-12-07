@@ -169,9 +169,10 @@ function AggregationTable({ title, rows, loading, error, onRetry, offset, limit,
   const columns = Array.from(
     new Set(rows.flatMap((row) => (row && typeof row === "object" ? Object.keys(row) : []))),
   );
-  const displayValue = (value) => {
+  const displayValue = (value, column) => {
     if (value === null || value === undefined || value === "") return "-";
     if (typeof value === "object") return JSON.stringify(value);
+    if (measurableColumns.has(column)) { const number = Number(value); if (Number.isFinite(number)) return number.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 }); }
     return String(value);
   };
 
@@ -201,7 +202,7 @@ function AggregationTable({ title, rows, loading, error, onRetry, offset, limit,
             <tbody>{rows.map((row, index) => {
               const companyName = row[companyField];
               const isOpening = openingCompany === companyName;
-              return <tr key={index} className="group hover:bg-blue-50/60"><td className="sticky left-0 z-10 border-b border-r border-blue-50 bg-white px-4 py-3 font-mono text-xs font-bold text-blue-600 group-hover:bg-blue-50">{String(offset + index + 1).padStart(2, "0")}</td>{columns.map((column) => <td key={column} className="max-w-[280px] truncate border-b border-blue-50 px-4 py-3 text-slate-700" title={displayValue(row[column])}>{column.toLowerCase() === companyField.toLowerCase() && companyName ? <button onClick={() => { setOpeningCompany(companyName); Promise.resolve(onCompanySelect(companyName, row)).finally(() => setOpeningCompany("")); }} disabled={Boolean(openingCompany)} aria-busy={isOpening} className="inline-flex max-w-full items-center gap-1 truncate text-left font-bold text-blue-700 underline decoration-blue-300 underline-offset-2 hover:text-cyan-600 hover:decoration-cyan-500 disabled:cursor-wait disabled:opacity-70">{isOpening ? <><RefreshCw size={13} className="shrink-0 animate-spin" aria-hidden="true" /><span>Opening {displayValue(companyName)}</span></> : <>{displayValue(companyName)}<ArrowUpRight size={13} aria-hidden="true" /></>}</button> : displayValue(row[column])}</td>)}</tr>;
+              return <tr key={index} className="group hover:bg-blue-50/60"><td className="sticky left-0 z-10 border-b border-r border-blue-50 bg-white px-4 py-3 font-mono text-xs font-bold text-blue-600 group-hover:bg-blue-50">{String(offset + index + 1).padStart(2, "0")}</td>{columns.map((column) => <td key={column} className="max-w-[280px] truncate border-b border-blue-50 px-4 py-3 text-slate-700" title={displayValue(row[column], column)}>{column.toLowerCase() === companyField.toLowerCase() && companyName ? <button onClick={() => { setOpeningCompany(companyName); Promise.resolve(onCompanySelect(companyName, row)).finally(() => setOpeningCompany("")); }} disabled={Boolean(openingCompany)} aria-busy={isOpening} className="inline-flex max-w-full items-center gap-1 truncate text-left font-bold text-blue-700 underline decoration-blue-300 underline-offset-2 hover:text-cyan-600 hover:decoration-cyan-500 disabled:cursor-wait disabled:opacity-70">{isOpening ? <><RefreshCw size={13} className="shrink-0 animate-spin" aria-hidden="true" /><span>Opening {displayValue(companyName, companyField)}</span></> : <>{displayValue(companyName, companyField)}<ArrowUpRight size={13} aria-hidden="true" /></>}</button> : displayValue(row[column], column)}</td>)}</tr>;
             })}</tbody>
           </table>
         </div>
@@ -930,9 +931,10 @@ export default function SearchConsole({
   async function openCompanyProfile(name, row, role) {
     const field = role === "importer" ? "Importer_Name" : "Exporter_Name";
     const directTable = row?.Table_Name || row?.table_name;
-    const directCountry = directTable ? tableCountry(directTable) : country;
-    if (directCountry) {
-      router.push(`/search/company?name=${encodeURIComponent(name)}&role=${role}&country=${encodeURIComponent(directCountry)}`);
+    const selectedTable = directTable || (country ? `${country}_${tradeType === "import" ? "Import" : "Export"}` : "");
+    const directCountry = selectedTable ? tableCountry(selectedTable) : "";
+    if (selectedTable) {
+      router.push(`/search/company?name=${encodeURIComponent(name)}&role=${role}&country=${encodeURIComponent(directCountry)}&table=${encodeURIComponent(selectedTable)}`);
       return;
     }
     try {
@@ -943,7 +945,9 @@ export default function SearchConsole({
       if (countries.length > 1) {
         setCountryChoices({ name, role, countries });
       } else {
-        router.push(`/search/company?name=${encodeURIComponent(name)}&role=${role}${countries[0] ? `&country=${encodeURIComponent(countries[0])}` : ""}`);
+        const resolvedCountry = countries[0] || "";
+        const resolvedTable = resolvedCountry ? `${resolvedCountry}_${tradeType === "import" ? "Import" : "Export"}` : "";
+        router.push(`/search/company?name=${encodeURIComponent(name)}&role=${role}${resolvedCountry ? `&country=${encodeURIComponent(resolvedCountry)}` : ""}${resolvedTable ? `&table=${encodeURIComponent(resolvedTable)}` : ""}`);
       }
     } catch {
       // Country detection is a convenience for ambiguous global matches. Do not
@@ -1237,6 +1241,7 @@ export default function SearchConsole({
 
   function formatNumber(value, options = {}) {
     return Number(value || 0).toLocaleString(undefined, {
+      minimumFractionDigits: 2,
       maximumFractionDigits: 2,
       ...options,
     });
@@ -1247,20 +1252,19 @@ export default function SearchConsole({
     if (typeof value !== "number" && !isDecimalString) return value;
     const number = Number(value);
     if (!Number.isFinite(number)) return value;
-    if (typeof value === "number" && Number.isInteger(number)) return value;
-    if (isDecimalString && value.split(".")[1].length <= 2) return value;
-    return String(Number(number.toFixed(2)));
+    return number.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
   }
 
   function formatUsdValue(value) {
     const number = Number(value || 0);
     if (Math.abs(number) >= 1_000_000) {
       return `$${(number / 1_000_000).toLocaleString(undefined, {
+        minimumFractionDigits: 2,
         maximumFractionDigits: 2,
       })}M`;
     }
 
-    return `$${number.toLocaleString(undefined, { maximumFractionDigits: 2 })}`;
+    return `$${number.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
   }
 
   function getNumericRange(column) {
@@ -1371,14 +1375,14 @@ export default function SearchConsole({
     return [
       {
         label: "Total Shipments",
-        value: Number(summary?.total_shipments || totalRecords).toLocaleString(),
+        value: Number(summary?.total_shipments || totalRecords).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 }),
       },
       {
         label: "Total Quantity",
         value: Number(
           summary?.total_quantity ||
             rows.reduce((sum, row) => sum + (Number(row["Quantity"]) || 0), 0),
-            ).toLocaleString(undefined, { maximumFractionDigits: 2 }),
+            ).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 }),
       },
       {
         label: "Total Value USD",
@@ -1396,8 +1400,8 @@ export default function SearchConsole({
   }
 
   function renderCellContent(row, col) {
-    const rawValue = row[col] || "-";
-    const value = formatDisplayValue(rawValue);
+    const rawValue = row[col] ?? "-";
+    const value = measurableColumns.has(col) ? formatNumber(rawValue) : formatDisplayValue(rawValue);
 
     if (col === "Date" && value !== "-") {
       const parsedDate = new Date(value);
@@ -2389,7 +2393,7 @@ export default function SearchConsole({
           <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} className="fixed inset-0 z-[100] flex items-center justify-center bg-slate-950/45 p-4" onClick={() => setCountryChoices(null)}>
             <motion.div initial={{ y: 16, scale: 0.98 }} animate={{ y: 0, scale: 1 }} exit={{ y: 16, scale: 0.98 }} onClick={(event) => event.stopPropagation()} className="w-full max-w-md rounded-3xl bg-white p-6 shadow-2xl">
               <div className="flex items-start justify-between gap-4"><div><p className="text-xs font-black uppercase tracking-[0.16em] text-blue-600">Company profile</p><h3 className="mt-1 text-xl font-black text-[#003466]">Choose a country</h3><p className="mt-2 text-sm text-slate-500">{countryChoices.name} appears in more than one country. Select the record you want to view.</p></div><button onClick={() => setCountryChoices(null)} className="rounded-xl p-2 text-slate-400 hover:bg-slate-100 hover:text-slate-700"><X size={18} /></button></div>
-              <div className="mt-5 grid gap-2">{countryChoices.countries.map((choice) => <button key={choice} onClick={() => router.push(`/search/company?name=${encodeURIComponent(countryChoices.name)}&role=${countryChoices.role}&country=${encodeURIComponent(choice)}`)} className="flex items-center justify-between rounded-2xl border border-blue-100 px-4 py-3 text-left font-bold text-[#003466] transition hover:border-blue-300 hover:bg-blue-50"><span>{choice}</span><ArrowRight size={16} className="text-blue-600" /></button>)}</div>
+              <div className="mt-5 grid gap-2">{countryChoices.countries.map((choice) => <button key={choice} onClick={() => router.push(`/search/company?name=${encodeURIComponent(countryChoices.name)}&role=${countryChoices.role}&country=${encodeURIComponent(choice)}&table=${encodeURIComponent(`${choice}_${tradeType === "import" ? "Import" : "Export"}`)}`)} className="flex items-center justify-between rounded-2xl border border-blue-100 px-4 py-3 text-left font-bold text-[#003466] transition hover:border-blue-300 hover:bg-blue-50"><span>{choice}</span><ArrowRight size={16} className="text-blue-600" /></button>)}</div>
             </motion.div>
           </motion.div>
         )}

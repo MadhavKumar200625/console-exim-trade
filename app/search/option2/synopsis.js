@@ -76,7 +76,7 @@ function ChartCard({ title, data }) {
                     {percent}%
                   </span>
                   <span className="font-semibold text-[#003466]">
-                    ${item.value.toLocaleString()}
+                    ${item.value.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
                   </span>
                 </div>
               </div>

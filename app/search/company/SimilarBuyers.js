@@ -102,11 +102,11 @@ export default function SimilarBuyers() {
 
             <div className="mt-4 space-y-1 text-sm text-gray-600">
               <p>Shipments: {b.shipments}</p>
-              <p>Volume: {b.volume.toLocaleString()}</p>
+              <p>Volume: {b.volume.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</p>
             </div>
 
             <div className="mt-4 text-lg font-semibold text-[#003466]">
-              ${b.value.toLocaleString()}
+              ${b.value.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
             </div>
           </motion.div>
         ))}
@@ -167,7 +167,7 @@ export default function SimilarBuyers() {
 
               {/* VALUE */}
               <div className="col-span-2 text-right font-semibold text-[#003466]">
-                ${b.value.toLocaleString()}
+                ${b.value.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
               </div>
             </motion.div>
           ))}
