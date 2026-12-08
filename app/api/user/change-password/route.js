@@ -15,7 +15,7 @@ export async function POST(request) {
 
   if (!isSqlConfigured()) {
     return NextResponse.json(
-      { message: "SQL connection is not configured. Fill lib/sqlConnection.js first." },
+      { message: "SQL connection is not configured. Set SQL_USER, SQL_PASSWORD, SQL_SERVER, and SQL_DATABASE." },
       { status: 503 },
     );
   }
