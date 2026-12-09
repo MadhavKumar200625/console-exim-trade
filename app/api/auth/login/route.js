@@ -62,12 +62,16 @@ export async function POST(request) {
   }
 
   const otp = generateOtp();
+  let deliveryStep = "database OTP insert";
   try {
     await insertMailOtp(otp, user.email);
+    deliveryStep = "SMTP email delivery";
     const delivery = await sendOtpEmail(user.email, otp);
     if (!delivery.sent) throw new Error("SMTP is not configured.");
+    deliveryStep = "pending login setup";
     await setPendingLogin(user, hashOtp(otp));
-  } catch {
+  } catch (error) {
+    console.error(`[auth/login] Failed during ${deliveryStep}:`, error);
     return NextResponse.json({ message: "Unable to send a verification code right now." }, { status: 503 });
   }
 
