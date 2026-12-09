@@ -973,12 +973,13 @@ export default function SearchConsole({
   }
 
   async function openCompanyProfile(name, row, role) {
+    const profileDateParams = `&from=${encodeURIComponent(dateRange.start)}&to=${encodeURIComponent(dateRange.end)}`;
     const field = role === "importer" ? "Importer_Name" : "Exporter_Name";
     const directTable = row?.Table_Name || row?.table_name;
     const selectedTable = directTable || (country ? `${country}_${tradeType === "import" ? "Import" : "Export"}` : "");
     const directCountry = selectedTable ? tableCountry(selectedTable) : "";
     if (selectedTable) {
-      router.push(`/search/company?name=${encodeURIComponent(name)}&role=${role}&country=${encodeURIComponent(directCountry)}&table=${encodeURIComponent(selectedTable)}`);
+      router.push(`/search/company?name=${encodeURIComponent(name)}&role=${role}&country=${encodeURIComponent(directCountry)}&table=${encodeURIComponent(selectedTable)}${profileDateParams}`);
       return;
     }
     try {
@@ -991,12 +992,12 @@ export default function SearchConsole({
       } else {
         const resolvedCountry = countries[0] || "";
         const resolvedTable = resolvedCountry ? `${resolvedCountry}_${tradeType === "import" ? "Import" : "Export"}` : "";
-        router.push(`/search/company?name=${encodeURIComponent(name)}&role=${role}${resolvedCountry ? `&country=${encodeURIComponent(resolvedCountry)}` : ""}${resolvedTable ? `&table=${encodeURIComponent(resolvedTable)}` : ""}`);
+        router.push(`/search/company?name=${encodeURIComponent(name)}&role=${role}${resolvedCountry ? `&country=${encodeURIComponent(resolvedCountry)}` : ""}${resolvedTable ? `&table=${encodeURIComponent(resolvedTable)}` : ""}${profileDateParams}`);
       }
     } catch {
       // Country detection is a convenience for ambiguous global matches. Do not
       // prevent access to the profile if the facet endpoint is unavailable.
-      router.push(`/search/company?name=${encodeURIComponent(name)}&role=${role}`);
+      router.push(`/search/company?name=${encodeURIComponent(name)}&role=${role}${profileDateParams}`);
     }
   }
 
@@ -2440,7 +2441,7 @@ export default function SearchConsole({
           <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} className="fixed inset-0 z-[100] flex items-center justify-center bg-slate-950/45 p-4" onClick={() => setCountryChoices(null)}>
             <motion.div initial={{ y: 16, scale: 0.98 }} animate={{ y: 0, scale: 1 }} exit={{ y: 16, scale: 0.98 }} onClick={(event) => event.stopPropagation()} className="w-full max-w-md rounded-3xl bg-white p-6 shadow-2xl">
               <div className="flex items-start justify-between gap-4"><div><p className="text-xs font-black uppercase tracking-[0.16em] text-blue-600">Company profile</p><h3 className="mt-1 text-xl font-black text-[#003466]">Choose a country</h3><p className="mt-2 text-sm text-slate-500">{countryChoices.name} appears in more than one country. Select the record you want to view.</p></div><button onClick={() => setCountryChoices(null)} className="rounded-xl p-2 text-slate-400 hover:bg-slate-100 hover:text-slate-700"><X size={18} /></button></div>
-              <div className="mt-5 grid gap-2">{countryChoices.countries.map((choice) => <button key={choice} onClick={() => router.push(`/search/company?name=${encodeURIComponent(countryChoices.name)}&role=${countryChoices.role}&country=${encodeURIComponent(choice)}&table=${encodeURIComponent(`${choice}_${tradeType === "import" ? "Import" : "Export"}`)}`)} className="flex items-center justify-between rounded-2xl border border-blue-100 px-4 py-3 text-left font-bold text-[#003466] transition hover:border-blue-300 hover:bg-blue-50"><span>{choice}</span><ArrowRight size={16} className="text-blue-600" /></button>)}</div>
+              <div className="mt-5 grid gap-2">{countryChoices.countries.map((choice) => <button key={choice} onClick={() => router.push(`/search/company?name=${encodeURIComponent(countryChoices.name)}&role=${countryChoices.role}&country=${encodeURIComponent(choice)}&table=${encodeURIComponent(`${choice}_${tradeType === "import" ? "Import" : "Export"}`)}&from=${encodeURIComponent(dateRange.start)}&to=${encodeURIComponent(dateRange.end)}`)} className="flex items-center justify-between rounded-2xl border border-blue-100 px-4 py-3 text-left font-bold text-[#003466] transition hover:border-blue-300 hover:bg-blue-50"><span>{choice}</span><ArrowRight size={16} className="text-blue-600" /></button>)}</div>
             </motion.div>
           </motion.div>
         )}
