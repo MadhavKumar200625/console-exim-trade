@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { randomInt } from "node:crypto";
 import { hashOtp, setPendingLogin } from "@/lib/session";
 import { insertMailOtp, verifyUserPassword } from "@/lib/userDb";
-import { sendOtpEmail } from "@/lib/email";
+import { isEmailConfigured, sendOtpEmail } from "@/lib/email";
 import { consumeRateLimit } from "@/lib/rateLimit";
 
 function generateOtp() {
@@ -47,6 +47,10 @@ export async function POST(request) {
   }
   if (!user) {
     return NextResponse.json({ message: "Invalid login details." }, { status: 401 });
+  }
+
+  if (!isEmailConfigured()) {
+    return NextResponse.json({ message: "Email verification is currently unavailable." }, { status: 503 });
   }
 
   const otpSendLimit = consumeRateLimit(`otp-send:${user.userId}`, 3, 15 * 60 * 1000);
