@@ -9,9 +9,11 @@ export async function GET() {
     getUsage(session.masterId),
   ]);
 
-  return NextResponse.json({
-    ...profile,
-    usage,
-    session,
-  });
+  return NextResponse.json(
+    {
+      user: profile.user,
+      usage: { search: usage.search, downloads: usage.downloads },
+    },
+    { headers: { "Cache-Control": "private, no-store, max-age=0" } },
+  );
 }

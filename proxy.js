@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { isSessionTokenValid } from "@/lib/session";
 
 const PUBLIC_PATHS = [
   "/login",
@@ -15,7 +16,7 @@ function isPublic(pathname) {
 
 export function proxy(request) {
   const { pathname } = request.nextUrl;
-  const hasSession = Boolean(request.cookies.get("console_session")?.value);
+  const hasSession = isSessionTokenValid(request.cookies.get("console_session")?.value);
 
   if (pathname === "/login" && hasSession) {
     return NextResponse.redirect(new URL("/", request.url));

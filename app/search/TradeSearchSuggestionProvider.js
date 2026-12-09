@@ -1,5 +1,6 @@
 import "server-only";
 import SearchConsole from "./SearchConsole";
+import { fetchExternalTradeApi } from "@/lib/externalTradeApiCache";
 
 function readParam(params, key, fallback = "") {
   const value = params?.[key];
@@ -109,17 +110,7 @@ async function fetchSuggestions(params) {
   }
 
   try {
-    const response = await fetch(
-      endpoint,
-      {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-        },
-        body: JSON.stringify(payload),
-        cache: "no-store",
-      },
-    );
+    const response = await fetchExternalTradeApi(endpoint, payload);
 
     if (!response.ok) return [];
 

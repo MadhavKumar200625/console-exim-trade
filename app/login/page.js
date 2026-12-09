@@ -26,6 +26,7 @@ function LoginForm() {
       });
       const data = await response.json();
       if (!response.ok) throw new Error(data.message || "Login failed.");
+      setForm((current) => ({ ...current, password: "" }));
       setStep("otp");
       setMessage(data.message);
     } catch (error) {
@@ -118,8 +119,8 @@ function LoginForm() {
               <input
                 inputMode="numeric"
                 required
-                minLength={6}
-                maxLength={6}
+                minLength={4}
+                maxLength={4}
                 value={form.otp}
                 onChange={(event) => setForm({ ...form, otp: event.target.value.replace(/\D/g, "") })}
                 className="mt-2 w-full rounded-2xl border border-blue-100 bg-blue-50/50 px-4 py-3 text-center text-2xl font-black tracking-[0.35em] outline-none focus:ring-2 focus:ring-blue-400"

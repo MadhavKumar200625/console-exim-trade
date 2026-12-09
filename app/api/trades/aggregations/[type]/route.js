@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { requireSession } from "@/lib/session";
 import { upstreamJson } from "@/lib/upstreamResponse";
+import { fetchExternalTradeApi } from "@/lib/externalTradeApiCache";
 
 const allowedTypes = new Set(["importers", "suppliers"]);
 
@@ -24,15 +25,7 @@ export async function POST(request, { params }) {
 
   try {
     const payload = await request.json();
-    const response = await fetch(
-      endpoint,
-      {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(payload),
-        cache: "no-store",
-      },
-    );
+    const response = await fetchExternalTradeApi(endpoint, payload);
     const text = await response.text();
     const data = text ? JSON.parse(text) : {};
     return upstreamJson(data, { status: response.status });

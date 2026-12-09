@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { requireSession } from "@/lib/session";
 import { recordSearchUsage } from "@/lib/userDb";
 import { upstreamJson } from "@/lib/upstreamResponse";
+import { fetchExternalTradeApi } from "@/lib/externalTradeApiCache";
 
 function demoResponse(message) {
   return NextResponse.json({
@@ -22,17 +23,7 @@ export async function POST(request) {
   const endpoint = `${baseUrl.replace(/\/$/, "")}/api/v1/trades/search`;
 
   try {
-    const response = await fetch(
-      endpoint,
-      {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-        },
-        body: JSON.stringify(payload),
-        cache: "no-store",
-      },
-    );
+    const response = await fetchExternalTradeApi(endpoint, payload);
 
     const text = await response.text();
     const data = text ? JSON.parse(text) : {};

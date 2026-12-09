@@ -1,22 +1,71 @@
 import { NextResponse } from "next/server";
+import { randomInt } from "node:crypto";
 import { hashOtp, setPendingLogin } from "@/lib/session";
-import { verifyUserPassword } from "@/lib/userDb";
+import { insertMailOtp, verifyUserPassword } from "@/lib/userDb";
+import { sendOtpEmail } from "@/lib/email";
+import { consumeRateLimit } from "@/lib/rateLimit";
 
-const STATIC_LOGIN_OTP = "123456";
+function generateOtp() {
+  const digits = [];
+  while (digits.length < 4) {
+    const digit = String(randomInt(0, 10));
+    if (!digits.includes(digit)) digits.push(digit);
+  }
+  return digits.join("");
+}
 
 export async function POST(request) {
-  const { email, password } = await request.json();
+  let body;
+  try {
+    body = await request.json();
+  } catch {
+    return NextResponse.json({ message: "Invalid sign-in request." }, { status: 400 });
+  }
+  const { email, password } = body || {};
 
-  if (!email || !password) {
+  if (typeof email !== "string" || typeof password !== "string" || !email.trim() || !password) {
     return NextResponse.json({ message: "Email and password are required." }, { status: 400 });
   }
 
-  const { user } = await verifyUserPassword(String(email).trim().toLowerCase(), password);
+  const normalizedEmail = String(email).trim().toLowerCase();
+  if (normalizedEmail.length > 320 || password.length > 1024) {
+    return NextResponse.json({ message: "Invalid sign-in request." }, { status: 400 });
+  }
+  const loginLimit = consumeRateLimit(`login:${normalizedEmail}`, 10, 10 * 60 * 1000);
+  if (!loginLimit.allowed) {
+    return NextResponse.json(
+      { message: "Too many sign-in attempts. Try again later." },
+      { status: 429, headers: { "Retry-After": String(loginLimit.retryAfterSeconds) } },
+    );
+  }
+
+  let user;
+  try {
+    ({ user } = await verifyUserPassword(normalizedEmail, password));
+  } catch {
+    return NextResponse.json({ message: "Unable to sign in right now." }, { status: 503 });
+  }
   if (!user) {
     return NextResponse.json({ message: "Invalid login details." }, { status: 401 });
   }
 
-  await setPendingLogin(user, hashOtp(STATIC_LOGIN_OTP));
+  const otpSendLimit = consumeRateLimit(`otp-send:${user.userId}`, 3, 15 * 60 * 1000);
+  if (!otpSendLimit.allowed) {
+    return NextResponse.json(
+      { message: "Too many verification codes requested. Try again later." },
+      { status: 429, headers: { "Retry-After": String(otpSendLimit.retryAfterSeconds) } },
+    );
+  }
+
+  const otp = generateOtp();
+  try {
+    await insertMailOtp(otp, user.email);
+    const delivery = await sendOtpEmail(user.email, otp);
+    if (!delivery.sent) throw new Error("SMTP is not configured.");
+    await setPendingLogin(user, hashOtp(otp));
+  } catch {
+    return NextResponse.json({ message: "Unable to send a verification code right now." }, { status: 503 });
+  }
 
   return NextResponse.json({
     message: "Enter the verification code to continue.",
