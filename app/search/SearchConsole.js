@@ -764,10 +764,9 @@ export default function SearchConsole({
     }
   }
 
-  function buildFilters(includeAdvanced = true, overrides = {}) {
+  function buildFilters(overrides = {}) {
     const filters = {};
     const trimmedQuery = (overrides.query ?? query).trim();
-    const activeAdvancedRows = overrides.advancedRows ?? advancedRows;
     const activeColumnFilters = overrides.columnFilters ?? columnFilters;
 
     if (trimmedQuery) {
@@ -781,16 +780,6 @@ export default function SearchConsole({
         filters.Product_Description = trimmedQuery;
         filters.Product_Description_mode = "contains";
       }
-    }
-
-    if (includeAdvanced) {
-      activeAdvancedRows.forEach((row) => {
-        if (!row.field || !row.value?.trim()) return;
-        const existing = filters[row.field];
-        filters[row.field] = existing ? [...(Array.isArray(existing) ? existing : [existing]), row.value.trim()] : row.value.trim();
-        filters[`${row.field}_mode`] = row.mode;
-        filters[`${row.field}_operator`] = row.operator || "AND";
-      });
     }
 
     Object.entries(activeColumnFilters).forEach(([column, filter]) => {
@@ -815,13 +804,14 @@ export default function SearchConsole({
   }
 
   function buildSearchPayload(includeAdvanced = true, nextOffset = 0, nextLimit = pageSize, overrides = {}) {
+    const filters = buildFilters(overrides);
     const payload = {
       date_range: {
         from: dateRange.start,
         to: dateRange.end,
       },
       columns: activeColumns.map((column) => getApiField(column)),
-      filters: buildFilters(includeAdvanced, overrides),
+      filters,
       sort: {
         field: "Date",
         order: "desc",
@@ -838,6 +828,60 @@ export default function SearchConsole({
       payload.global = true;
     }
 
+    if (includeAdvanced) {
+      const searchConditions = [];
+      const trimmedQuery = (overrides.query ?? query).trim();
+      if (trimmedQuery) {
+        let field;
+        let match;
+        if (searchType === "industry") {
+          field = companyField;
+          match = "contains";
+        } else if (/^[0-9]+$/.test(trimmedQuery)) {
+          field = "HS_Code";
+          match = trimmedQuery.length >= 8 ? "exact" : "prefix";
+        } else {
+          field = "Product_Description";
+          match = "contains";
+        }
+        searchConditions.push({ field, op: "eq", value: trimmedQuery, match });
+        delete filters[field];
+        delete filters[`${field}_mode`];
+      }
+
+      const activeAdvancedRows = overrides.advancedRows ?? advancedRows;
+      const advancedConditions = activeAdvancedRows
+        .filter((row) => row.field && row.value?.trim())
+        .map((row) => {
+          const numericValue = ["Year", "Month", "ID"].includes(row.field) && Number.isFinite(Number(row.value));
+          return {
+            operator: row.operator === "OR" ? "OR" : "AND",
+            condition: {
+              field: row.field,
+              op: "eq",
+              value: numericValue ? Number(row.value) : row.value.trim(),
+              match: row.mode || "contains",
+            },
+          };
+        });
+
+      if (advancedConditions.length) {
+        if (!searchConditions.length) {
+          searchConditions.push(advancedConditions.shift().condition);
+        }
+        for (const { operator, condition } of advancedConditions) {
+          const previous = searchConditions.pop();
+          const nested = previous?.conditions && previous.op === operator
+            ? [...previous.conditions, condition]
+            : [previous, condition].filter(Boolean);
+          searchConditions.push({ op: operator, conditions: nested });
+        }
+      }
+
+      if (searchConditions.length === 1) payload.search = searchConditions[0];
+      else if (searchConditions.length > 1) payload.search = { op: "AND", conditions: searchConditions };
+    }
+
     if (!Object.keys(payload.filters).length) {
       delete payload.filters;
     }
@@ -848,7 +892,7 @@ export default function SearchConsole({
   function buildAggregationPayload(offset = 0, limit = 50) {
     const payload = {
       date_range: { from: dateRange.start, to: dateRange.end },
-      filters: buildFilters(true),
+      filters: buildFilters(),
       limit,
       offset,
     };
@@ -866,7 +910,7 @@ export default function SearchConsole({
   function buildTrendPayload() {
     const payload = {
       date_range: { from: dateRange.start, to: dateRange.end },
-      filters: buildFilters(true),
+      filters: buildFilters(),
     };
     if (country) {
       payload.Table_Name = `${country}_${tradeType === "import" ? "Import" : "Export"}`;
@@ -1003,7 +1047,7 @@ export default function SearchConsole({
       },
       facets: [field],
       include_counts: true,
-      filters: buildFilters(false),
+      filters: buildFilters(),
     };
 
     if (country) {
@@ -1094,7 +1138,7 @@ export default function SearchConsole({
 
   async function handleSearch(includeAdvanced = true, nextOffset = 0, nextLimit = pageSize, filterOverrides = {}) {
     const payload = buildSearchPayload(includeAdvanced, nextOffset, nextLimit, filterOverrides);
-    if (!Object.keys(payload.filters || {}).length) {
+    if (!Object.keys(payload.filters || {}).length && !payload.search) {
       setSearchValidationMessage("Enter an HS code or product, or add at least one filter before searching.");
       setShowSuggestions(false);
       return;
@@ -1151,7 +1195,10 @@ export default function SearchConsole({
     const summaryPromise = startSummaryRequest(payload);
 
     try {
-      const response = await fetchTradeApi("/api/trades/search", payload);
+      const response = await fetchTradeApi(
+        payload.search ? "/api/trades/search/advanced" : "/api/trades/search",
+        payload,
+      );
       if (requestId === searchRequestId.current) setIsLoading(false);
 
       const data = await response.json();
@@ -1360,7 +1407,7 @@ export default function SearchConsole({
     }
 
     const nextPayload = buildSearchPayload(lastIncludeAdvanced, 0, pageSize, overrides);
-    if (!Object.keys(nextPayload.filters || {}).length) {
+    if (!Object.keys(nextPayload.filters || {}).length && !nextPayload.search) {
       setRows([]);
       setTotalRecords(0);
       setSummary(null);
