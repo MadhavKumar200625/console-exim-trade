@@ -153,6 +153,44 @@ const countryMetrics = [...globalMetrics, "Total_Value_in_INR", "Total_Value_in_
 const tradeSearchCache = new Map();
 const TRADE_SEARCH_CACHE_TTL = 10 * 60 * 1000;
 
+function filtersFromSearchTree(node) {
+  if (!node) return {};
+  if (node.field) {
+    const filters = { [node.field]: node.value };
+    if (node.match) filters[`${node.field}_mode`] = node.match;
+    return filters;
+  }
+
+  const children = node.conditions || [];
+  if (!children.length) return null;
+
+  if (node.op === "OR") {
+    if (!children.every((child) => child.field === children[0].field && (child.match || "exact") === (children[0].match || "exact"))) return null;
+    const field = children[0].field;
+    if (!field) return null;
+    return {
+      [field]: children.map((child) => child.value),
+      [`${field}_mode`]: children[0].match || "exact",
+    };
+  }
+
+  if (node.op !== "AND") return null;
+  const combined = {};
+  for (const child of children) {
+    const childFilters = filtersFromSearchTree(child);
+    if (!childFilters || Object.keys(childFilters).some((key) => key in combined)) return null;
+    Object.assign(combined, childFilters);
+  }
+  return combined;
+}
+
+function mergeSearchFilters(search, filters = {}) {
+  const searchFilters = filtersFromSearchTree(search);
+  if (!searchFilters) return null;
+  if (Object.keys(searchFilters).some((key) => key in filters)) return null;
+  return { ...filters, ...searchFilters };
+}
+
 function defaultDateRange() {
   const end = new Date();
   const start = new Date(end);
@@ -890,34 +928,39 @@ export default function SearchConsole({
   }
 
   function buildAggregationPayload(offset = 0, limit = 50) {
+    const conditions = buildSearchPayload(lastIncludeAdvanced, 0, limit);
+    const filters = conditions.search
+      ? mergeSearchFilters(conditions.search, conditions.filters || {})
+      : conditions.filters || {};
+    if (!filters) {
+      return { searchError: "The importer/supplier aggregation API documents field filters, but not this cross-field OR search. Change the search joins to AND or use OR values on the same field." };
+    }
     const payload = {
-      date_range: { from: dateRange.start, to: dateRange.end },
-      filters: buildFilters(),
+      date_range: conditions.date_range,
+      ...(Object.keys(filters).length ? { filters } : {}),
       limit,
       offset,
     };
 
-    if (country) {
-      payload.Table_Name = `${country}_${tradeType === "import" ? "Import" : "Export"}`;
-    } else {
-      payload.global = true;
-    }
-
-    if (!Object.keys(payload.filters).length) delete payload.filters;
+    if (conditions.Table_Name) payload.Table_Name = conditions.Table_Name;
+    if (conditions.global) payload.global = true;
     return payload;
   }
 
   function buildTrendPayload() {
-    const payload = {
-      date_range: { from: dateRange.start, to: dateRange.end },
-      filters: buildFilters(),
-    };
-    if (country) {
-      payload.Table_Name = `${country}_${tradeType === "import" ? "Import" : "Export"}`;
-    } else {
-      payload.global = true;
+    const conditions = buildSearchPayload(lastIncludeAdvanced, 0, pageSize);
+    const filters = conditions.search
+      ? mergeSearchFilters(conditions.search, conditions.filters || {})
+      : conditions.filters || {};
+    if (!filters) {
+      return { _searchError: "The report and trends APIs document field filters, but not this cross-field OR search. Change the search joins to AND or use OR values on the same field." };
     }
-    if (!Object.keys(payload.filters).length) delete payload.filters;
+    const payload = {
+      date_range: conditions.date_range,
+      ...(Object.keys(filters).length ? { filters } : {}),
+    };
+    if (conditions.Table_Name) payload.Table_Name = conditions.Table_Name;
+    if (conditions.global) payload.global = true;
     return payload;
   }
 
@@ -930,9 +973,11 @@ export default function SearchConsole({
     }));
 
     try {
+      const payload = buildAggregationPayload(nextOffset, aggregationData[type].limit);
+      if (payload.searchError) throw new Error(payload.searchError);
       const response = await fetchTradeApi(
         `/api/trades/aggregations/${type}`,
-        buildAggregationPayload(nextOffset, aggregationData[type].limit),
+        payload,
       );
       const data = await response.json();
       if (!response.ok) throw new Error(data?.message || `Unable to load ${type}.`);
@@ -1020,7 +1065,23 @@ export default function SearchConsole({
     setSummaryError("");
     setSummary(null);
 
-    return fetchSummary(payload)
+    const filters = payload.search
+      ? mergeSearchFilters(payload.search, payload.filters || {})
+      : payload.filters || {};
+    const summaryPayload = {
+      date_range: payload.date_range,
+      ...(Object.keys(filters || {}).length ? { filters } : {}),
+      ...(payload.Table_Name ? { Table_Name: payload.Table_Name } : {}),
+      ...(payload.global ? { global: true } : {}),
+    };
+    if (!filters) {
+      const message = "The summary API documents field filters, but not this cross-field OR search. Change the search joins to AND or use OR values on the same field.";
+      setSummaryError(message);
+      setSummaryLoading(false);
+      return Promise.resolve(null);
+    }
+
+    return fetchSummary(summaryPayload)
       .then((nextSummary) => {
         if (requestId !== summaryRequestId.current) return null;
         setSummary(nextSummary);

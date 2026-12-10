@@ -26,6 +26,10 @@ export default function VisualReport({ requestBase, tradeType }) {
 
   useEffect(() => {
     let cancelled = false;
+    if (requestBase._searchError) {
+      setData(Object.fromEntries(configs.map((report) => [report.id, { rows: [], loading: false, error: requestBase._searchError }])));
+      return () => { cancelled = true; };
+    }
     setData(Object.fromEntries(configs.map((report) => [report.id, { rows: [], loading: true, error: "" }])));
     Promise.all(configs.map(async (report) => {
       try {
